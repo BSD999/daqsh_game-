@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>مصامخ الروس القويه يبي راس</title>
+<style>
+body{background:#0f172a;color:white;font-family:Tahoma;text-align:center;}
+h1{font-size:40px;color:gold;}
+.container{display:flex;flex-wrap:wrap;justify-content:center;}
+.player{background:#1e293b;border:3px solid #334155;border-radius:15px;padding:15px;margin:10px;width:260px;}
+.controller{border-color:gold !important;}
+input{width:60px;text-align:center;}
+button{padding:8px 15px;margin:5px;font-size:16px;border:none;border-radius:8px;cursor:pointer;}
+.green{background:green;}
+.red{background:red;}
+.blue{background:#2563eb;}
+.gold{background:gold;color:black;}
+p.goldPoem{color:gold;margin:2px;font-size:18px;}
+</style>
+</head>
+<body>
+ 
+<h1 class="goldPoem">مصامخ الروس القويه يبي راس</h1>
+<p class="goldPoem">ولاكل راس لـلمـصـامـخ مهيّـا</p>
+<p class="goldPoem">الله خلق والله فرق ناس عن ناس</p>
+<p class="goldPoem">فـرقن مثـل فـرق الثـرا والـثـريا</p>
+ 
+عدد اللاعبين:
+<input type="number" id="playerCount" min="4" max="9" value="4">
+<button class="blue" onclick="setupGame()">بدء اللعبة</button>
+ 
+<div class="container" id="players"></div>
+ 
+<br>
+<button class="gold" onclick="confirmBuys()">تأكيد المشتريات</button>
+<button class="red" onclick="resolveRound()">احتساب الجولة</button>
+ 
+<audio id="boomSound">
+    <source src="boom.mp3" type="audio/mpeg">
+</audio>
+ 
+<script>
+let players=[];
+let controllerIndex=null;
+let target=1000;
+let initialBalance=50;
+ 
+function setupGame(){
+    let count=parseInt(document.getElementById("playerCount").value);
+    players=[];
+    document.getElementById("players").innerHTML="";
+    for(let i=0;i<count;i++){
+        let name=prompt("اسم اللاعب "+(i+1));
+        players.push({
+            name:name,
+            balance:initialBalance,
+            buy:0,
+            عطايا:0,
+            remaining:0,
+            status:"",
+            given:[],
+            history:[]
+        });
+    }
+    render();
+}
+ 
+function render(){
+    let html="";
+    let maxBalance = Math.max(...players.map(p=>p.balance));
+    let kingIndex = players.findIndex(p => p.balance > initialBalance && p.balance === maxBalance);
+ 
+    players.forEach((p,i)=>{
+        let successfulBuys = p.history.filter(h => h.buy > 0 && h.status === "موافق").length;
+        let kingTag = (i===kingIndex)?' 🔱':'';
+ 
+        html+=`
+        <div class="player ${i===controllerIndex?'controller':''}">
+            <h2 style="text-decoration:${p.balance===0?'line-through':'none'}; color:${p.status==='برا – تصفيات'?'gray':'white'}">
+                ${p.name} ${kingTag} ${p.status==='برا – تصفيات'?'(برا)': ''}</h2>
+            <div>رصيد: ${p.balance}</div>
+            <div>شراء الحالي: ${p.buy}</div>
+            <div>عطايا: ${p.عطايا}</div>
+            <div>عدد مشتريات ناجحة: ${successfulBuys}</div>
+            شراء الآن: <input type="number" id="buy${i}" min="0" max="${p.balance}" ${p.balance===0?'disabled':''}>
+            <br>
+            <button class="green" onclick="agree(${i})" ${p.balance===0?'disabled':''}>موافق</button>
+            <button class="red" onclick="daqsh(${i})" ${p.balance===0?'disabled':''}>داقش</button>
+        </div>
+        `;
+    });
+    document.getElementById("players").innerHTML=html;
+}
+ 
+function confirmBuys(){
+    controllerIndex=null;
+    let highest=0;
+ 
+    players.forEach((p,i)=>{
+        if(p.balance===0) return;
+ 
+        let valInput = document.getElementById("buy"+i).value;
+        let val = (valInput === "") ? 0 : parseInt(valInput);
+ 
+        if(val > p.balance) val = p.balance;
+ 
+        p.buy = val;
+        p.remaining = val;
+        p.عطايا = 0;
+        p.status = "";
+ 
+        if(val>highest){
+            highest=val;
+            controllerIndex=i;
+        }
+    });
+ 
+    if(controllerIndex!==null){
+        alert("المتحكم / قائد الجلسة هو: "+players[controllerIndex].name);
+    } else {
+        alert("لا يوجد متحكم: جميع اللاعبين خارج اللعب أو رصيدهم صفر");
+    }
+ 
+    render();
+}
+ 
+function agree(i){
+    if(i!==controllerIndex){
+        let p = players[i];
+        let controller = players[controllerIndex];
+ 
+        let amount = prompt(`أدخل مبلغ العطايا الذي توافق عليه من المتحكم (حتى ${controller.remaining}):`, "0");
+        amount = parseInt(amount) || 0;
+        if(amount > controller.remaining) amount = controller.remaining;
+ 
+        p.عطايا = amount;
+        p.status = "موافق";
+        controller.remaining -= amount;
+        controller.given.push({name: p.name, amount: amount});
+        render();
+    }
+}
+ 
+function daqsh(i){
+    if(i!==controllerIndex){
+        players[i].status="داقش";
+        render();
+        let audio = document.getElementById("boomSound");
+        audio.currentTime=0;
+        audio.play();
+    }
+}
+ 
+function checkEliminations(){
+    players.forEach((p)=>{
+        if(p.balance <=0){
+            p.balance=0;
+            p.status="برا – تصفيات";
+        }
+    });
+}
+ 
+function resolveRound(){
+    let anyDaqsh = players.some(p=>p.status==="داقش");
+    let controller = players[controllerIndex];
+ 
+    players.forEach((p)=>{
+        p.history.push({
+            buy: p.buy,
+            عطايا: p.عطايا,
+            status: p.status
+        });
+    });
+ 
+    checkEliminations();
+ 
+    if(!anyDaqsh){
+        players.forEach((p,i)=>{
+            if(i===controllerIndex){
+                p.balance += p.remaining;
+            } else if(p.status==="موافق"){
+                p.balance += p.عطايا;
+            }
+            p.buy=0; p.عطايا=0; p.remaining=0; p.status="";
+        });
+        if(controller) controller.given=[];
+        alert("جولة انتهت: جميع اللاعبين راضون، المتحكم أخذ الباقي تلقائيًا.");
+        controllerIndex=null;
+        render();
+        return;
+    }
+ 
+    let winnerName = prompt("اكتب اسم صاحب أقوى ورقة (المتحكم أو أحد لاعبي داقش):");
+    let winnerIndex = players.findIndex(p=>p.name===winnerName);
+ 
+    players.forEach((p,i)=>{
+        if(i===winnerIndex){
+            p.balance += controller.remaining;
+        } else {
+            if(i===controllerIndex){
+                p.balance -= p.buy;
+            }
+            if(controller.given.some(g=>g.name===p.name)){
+                p.balance -= p.عطايا;
+                p.balance -= p.buy;
+            }
+            if(p.status==="داقش" && i!==winnerIndex){
+                p.balance -= p.buy;
+            }
+        }
+        p.buy=0; p.عطايا=0; p.remaining=0; p.status="";
+    });
+ 
+    checkEliminations();
+ 
+    if(players[winnerIndex].balance>=target){
+        alert("🏆 الفائز النهائي: "+players[winnerIndex].name);
+    }
+ 
+    controllerIndex=null;
+    render();
+}
+</script>
+</body>
+</html>
